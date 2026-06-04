@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="th" class="dark h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenNovel Professional - AI Novel Translator (IndexedDB Edition)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for Thai & English -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Kanit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Kanit', 'sans-serif'],
+                    },
+                    colors: {
+                        darkBg: '#0b0f19',
+                        panelBg: '#131926',
+                        borderBlur: '#1e293b',
+                        accentPurp: '#8b5cf6',
+                        accentBlue: '#3b82f6',
+                        novelText: '#e2e8f0'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="./css/app.css">
+</head>
+<body class="bg-darkBg text-slate-200 h-full flex flex-col font-sans overflow-hidden select-none">
+
+    <!-- TOP HEADER BAR -->
+    <header class="h-14 bg-panelBg border-b border-slate-800 flex items-center justify-between px-4 z-20 flex-shrink-0">
+        <div class="flex items-center space-x-3">
+            <button onclick="toggleSidebar()" class="text-slate-400 hover:text-white p-1 rounded-md transition focus:outline-none">
+                <i class="fa-solid fa-bars text-lg"></i>
+            </button>
+            <div class="flex items-center space-x-2">
+                <span class="font-bold text-white text-md tracking-wider flex items-center gap-2">
+                    <span class="bg-gradient-to-r from-violet-500 to-blue-500 text-transparent bg-clip-text">OpenNovel</span>
+                    <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono border border-slate-700">PRO</span>
+                </span>
+            </div>
+            <!-- Novel Title Tag -->
+            <div class="hidden md:flex items-center space-x-2 border-l border-slate-800 pl-3">
+                <span class="text-xs text-slate-400">ชื่อเรื่อง:</span>
+                <span class="text-xs font-semibold text-violet-400 bg-violet-950/40 border border-violet-800/60 px-2.5 py-0.5 rounded flex items-center gap-1.5">
+                    <i class="fa-solid fa-book-open text-[10px]"></i> SWORD GOD'S DOMAIN
+                </span>
+                <span class="text-[10px] bg-emerald-950/60 border border-emerald-700/50 text-emerald-300 px-1.5 py-0.2 rounded font-mono flex items-center gap-1">
+                    <i class="fa-solid fa-database text-[8px]"></i> IndexedDB Active
+                </span>
+            </div>
+        </div>
+
+        <!-- RIGHT METRICS & API CONTROLS -->
+        <div class="flex items-center space-x-3">
+            <!-- API Key Glow Light -->
+            <button onclick="openSettingsModal()" class="hidden sm:flex items-center space-x-2 bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 transition">
+                <span class="w-2 h-2 rounded-full bg-cyan-500 animate-pulse" id="api-status-dot"></span>
+                <span class="text-xs text-slate-300 font-mono" id="api-status-text">Sandbox Mode</span>
+            </button>
+
+            <!-- Export Header -->
+            <button onclick="exportCurrentChapter()" title="ดาวน์โหลดตอนนี้" class="p-2 text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-800 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-cloud-arrow-down text-sm"></i>
+            </button>
+
+            <!-- Mode Visual Preview Toggler -->
+            <button onclick="toggleVisualHighlightMode()" id="highlight-toggle-btn" title="เปิด/ปิด โหมดเน้นคำนาม" class="p-2 text-slate-400 hover:text-slate-200 bg-slate-900 border border-slate-800 rounded-lg hover:bg-slate-800 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-eye text-sm"></i>
+                <span class="text-xs hidden md:inline">เน้นคำศัพท์</span>
+            </button>
+
+            <!-- Settings Gear Button -->
+            <button onclick="openSettingsModal()" class="p-2 text-slate-400 hover:text-white bg-slate-900 border border-slate-800 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-sliders text-sm"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN BODY SECTION -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- SIDEBAR (LEFT PANE) -->
+        <aside id="sidebar-panel" class="w-80 bg-panelBg border-r border-slate-800 flex flex-col transition-all duration-300 z-10 flex-shrink-0 relative">
+            
+            <!-- Sidebar Tab Selectors -->
+            <div class="flex border-b border-slate-800 bg-slate-950/60 flex-shrink-0">
+                <button onclick="setActiveTab('toc')" id="tab-btn-toc" class="flex-1 py-3 text-xs font-semibold text-center border-b-2 border-violet-500 text-violet-400 hover:text-white transition">
+                    สารบัญ
+                </button>
+                <button onclick="setActiveTab('glossary')" id="tab-btn-glossary" class="flex-1 py-3 text-xs font-semibold text-center border-b-2 border-transparent text-slate-400 hover:text-white transition">
+                    ความจำ
+                </button>
+                <button onclick="setActiveTab('relations')" id="tab-btn-relations" class="flex-1 py-3 text-xs font-semibold text-center border-b-2 border-transparent text-slate-400 hover:text-white transition">
+                    สัมพันธ์
+                </button>
+                <button onclick="setActiveTab('export')" id="tab-btn-export" class="flex-1 py-3 text-xs font-semibold text-center border-b-2 border-transparent text-slate-400 hover:text-white transition">
+                    ส่งออก
+                </button>
+            </div>
+
+            <!-- TAB 1: TABLE OF CONTENTS (สารบัญ) -->
+            <div id="tab-panel-toc" class="flex-1 flex flex-col overflow-hidden p-3 space-y-4">
+                
+                <!-- Action Button Block -->
+                <div class="grid grid-cols-12 gap-2 flex-shrink-0">
+                    <button onclick="openAddChapterModal()" class="col-span-5 border border-dashed border-slate-700 hover:border-slate-500 bg-slate-900/50 hover:bg-slate-900 text-slate-300 py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-plus text-[10px]"></i> เพิ่มตอน
+                    </button>
+                    <button onclick="openImportModal()" class="col-span-5 border border-dashed border-slate-700 hover:border-slate-500 bg-slate-900/50 hover:bg-slate-900 text-slate-300 py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
+                        <i class="fa-solid fa-file-import text-[10px]"></i> นำเข้า
+                    </button>
+                    <button onclick="smartAnalyzeBracketTerms()" title="สแกนศัพท์อัตโนมัติ" class="col-span-2 border border-dashed border-slate-700 hover:border-violet-500 bg-slate-900/50 hover:bg-violet-950/30 text-slate-400 hover:text-violet-400 py-2 rounded-lg text-xs flex items-center justify-center transition">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </button>
+                </div>
+
+                <!-- Batch Translate Button -->
+                <button onclick="triggerBatchTranslate()" class="w-full bg-slate-900 hover:bg-slate-850 text-violet-400 hover:text-violet-300 border border-slate-800 hover:border-violet-800/40 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition flex-shrink-0">
+                    <i class="fa-solid fa-arrows-spin animate-spin-slow"></i> แปลหลายตอนพร้อมกัน (Batch Translate)
+                </button>
+
+                <!-- Scrollable Chapter List -->
+                <div class="flex-1 overflow-y-auto space-y-1 pr-1" id="chapter-list">
+                    <!-- Chapters will be rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- TAB 2: GLOSSARY (ความจำ) -->
+            <div id="tab-panel-glossary" class="flex-1 flex flex-col overflow-hidden p-3 space-y-3 hidden">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">คลังคำศัพท์เฉพาะ (Glossary)</h3>
+                    <div class="flex items-center space-x-1.5">
+                        <button onclick="toggleGlossaryForm()" class="text-[10px] text-violet-400 hover:text-violet-300 font-semibold" id="toggle-gform-btn">
+                            <i class="fa-solid fa-minus-circle"></i> ซ่อนฟอร์ม
+                        </button>
+                        <span class="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono" id="glossary-count">0 คำ</span>
+                    </div>
+                </div>
+
+                <!-- Search Glossary -->
+                <div class="relative flex-shrink-0">
+                    <i class="fa-solid fa-magnifying-glass text-xs text-slate-500 absolute left-2.5 top-2.5"></i>
+                    <input type="text" id="glossary-search" oninput="filterGlossary()" placeholder="ค้นหาคำศัพท์..." class="w-full bg-slate-900 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500 transition">
+                </div>
+
+                <!-- Add Glossary Word Form -->
+                <div id="add-glossary-form" class="bg-slate-900/60 p-2.5 rounded-lg border border-slate-800 space-y-2 flex-shrink-0 transition-all duration-300">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" id="add-term-eng" placeholder="คำอังกฤษ (เช่น Shi Feng)" class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500 transition">
+                        <input type="text" id="add-term-thai" placeholder="คำแปลไทย (เช่น สือเฟิง)" class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-violet-500 transition">
+                    </div>
+                    <button onclick="addGlossaryTerm()" class="w-full bg-violet-650 hover:bg-violet-600 bg-violet-700 text-white py-1.5 rounded text-xs font-semibold transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-plus-circle"></i> บันทึกศัพท์ลงความจำ
+                    </button>
+                </div>
+
+                <!-- Glossary Dictionary List -->
+                <div class="flex-1 overflow-y-auto space-y-1.5 pr-1" id="glossary-items-container">
+                    <!-- Glossary items dynamically rendered -->
+                </div>
+            </div>
+
+            <!-- TAB 3: RELATIONSHIPS (สัมพันธ์) -->
+            <div id="tab-panel-relations" class="flex-1 flex flex-col overflow-hidden p-3 space-y-3 hidden">
+                <div class="flex items-center justify-between flex-shrink-0">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">ความสัมพันธ์ & บทบาทตัวละคร</h3>
+                    <button onclick="addNewRelationCard()" class="text-xs text-violet-400 hover:text-violet-300 flex items-center gap-1">
+                        <i class="fa-solid fa-plus-circle"></i> เพิ่มการ์ด
+                    </button>
+                </div>
+
+                <!-- Interactive Deck of Character cards -->
+                <div class="flex-1 overflow-y-auto space-y-3 pr-1" id="relations-container">
+                    <!-- Character relation cards generated here -->
+                </div>
+            </div>
+
+            <!-- TAB 4: EXPORT (ส่งออก) -->
+            <div id="tab-panel-export" class="flex-1 flex flex-col overflow-hidden p-3 space-y-4 hidden">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">ส่งออกคำแปลนิยาย</h3>
+                
+                <div class="space-y-2.5">
+                    <div class="p-3 bg-slate-900 rounded-lg border border-slate-800">
+                        <p class="text-xs text-slate-400 mb-2">เลือกประเภทของการส่งออกไฟล์ที่แปลแล้ว</p>
+                        <div class="space-y-2">
+                            <button onclick="exportCleanText()" class="w-full bg-slate-800 hover:bg-slate-750 text-slate-200 py-2 px-3 rounded text-xs font-medium text-left flex items-center justify-between transition">
+                                <span>ล้างวงเล็บเหลี่ยม [[ ]] และเซฟเป็น TXT</span>
+                                <i class="fa-solid fa-file-invoice text-slate-400"></i>
+                            </button>
+                            <button onclick="exportMarkdownWithTags()" class="w-full bg-slate-800 hover:bg-slate-750 text-slate-200 py-2 px-3 rounded text-xs font-medium text-left flex items-center justify-between transition">
+                                <span>เซฟเป็นนิยาย Markdown พร้อมแท็กต้นฉบับ</span>
+                                <i class="fa-solid fa-file-code text-violet-400"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3 bg-slate-900 rounded-lg border border-slate-800 space-y-3">
+                        <h4 class="text-xs font-semibold text-white">สถิติบทนิยายปัจจุบัน</h4>
+                        <div class="grid grid-cols-2 gap-2 text-xs font-mono text-slate-400">
+                            <div class="bg-slate-950 p-2 rounded">
+                                <span class="text-[10px] block text-slate-500 uppercase">อักษรภาษาอังกฤษ</span>
+                                <span class="text-sm font-bold text-slate-300" id="stat-source-chars">0</span>
+                            </div>
+                            <div class="bg-slate-950 p-2 rounded">
+                                <span class="text-[10px] block text-slate-500 uppercase">อักษรภาษาไทย</span>
+                                <span class="text-sm font-bold text-slate-300" id="stat-target-chars">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapse Button (Floating Chevron inside sidebar border) -->
+            <button onclick="toggleSidebar()" class="absolute top-1/2 -right-3 transform -translate-y-1/2 w-6 h-6 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-full border border-slate-700 flex items-center justify-center cursor-pointer z-25 transition shadow-lg">
+                <i class="fa-solid fa-chevron-left text-[10px]" id="sidebar-chevron"></i>
+            </button>
+        </aside>
+
+        <!-- NOVEL WORKSPACE (MIDDLE & RIGHT PANES) -->
+        <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+            <!-- MIDDLE PANEL: SOURCE TEXT (ต้นฉบับ) -->
+            <section id="source-panel" class="flex-1 flex flex-col border-r border-slate-800 bg-darkBg/95 overflow-hidden transition-all duration-300">
+                <div class="h-10 bg-slate-950/60 border-b border-slate-800/80 flex items-center justify-between px-4 flex-shrink-0">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-file-lines text-slate-400 text-xs"></i>
+                        <span class="text-xs font-bold text-slate-300">ต้นฉบับภาษาอังกฤษ (Original)</span>
+                        <span class="text-[10px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded-full font-mono" id="source-char-counter">0 ตัวอักษร</span>
+                    </div>
+                    <div class="flex items-center space-x-1">
+                        <button onclick="toggleSourcePanel()" class="px-2 py-1 text-[10px] font-bold text-slate-400 hover:text-white hover:bg-slate-850 rounded flex items-center gap-1 transition" title="ซ่อนต้นฉบับ">
+                            <i class="fa-solid fa-eye-slash"></i> ซ่อน
+                        </button>
+                        <button onclick="clearSourceEditor()" class="p-1.5 text-slate-500 hover:text-slate-300 hover:bg-slate-900 rounded" title="ล้างเนื้อหา">
+                            <i class="fa-solid fa-eraser text-xs"></i>
+                        </button>
+                        <button onclick="copySourceText()" class="px-2 py-1 text-[10px] font-bold text-slate-400 hover:text-white hover:bg-slate-850 rounded flex items-center gap-1 transition">
+                            <i class="fa-regular fa-copy"></i> คัดลอก
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Text Area for English Chapter Source -->
+                <div class="flex-1 relative p-2 md:p-4 overflow-hidden">
+                    <textarea id="source-editor" oninput="handleSourceInput()" class="w-full h-full bg-transparent text-slate-200 focus:outline-none resize-none font-mono text-sm leading-relaxed overflow-y-auto" placeholder="วางต้นฉบับเนื้อหานิยายภาษาอังกฤษของคุณที่นี่... สามารถใช้วงเล็บเหลี่ยมสองชั้น [[Noun]] เพื่อระบุชื่อเฉพาะที่จะควบคุมได้"></textarea>
+                    
+                    <!-- Visual Highlight overlay container, displayed on demand -->
+                    <div id="source-visual-overlay" class="absolute inset-0 bg-darkBg p-2 md:p-4 text-slate-200 font-mono text-sm leading-relaxed overflow-y-auto hidden">
+                        <!-- Marked HTML content placed here dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: TRANSLATION VIEW/EDITOR (คำแปล) -->
+            <section id="target-panel" class="flex-1 flex flex-col bg-[#0b0f19] overflow-hidden transition-all duration-300">
+                <div class="h-10 bg-slate-950/60 border-b border-slate-800/80 flex items-center justify-between px-4 flex-shrink-0">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-language text-violet-400 text-xs"></i>
+                        <span class="text-xs font-bold text-slate-300">คำแปลนิยายภาษาไทย (Translation)</span>
+                        <span class="text-[10px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded-full font-mono" id="target-char-counter">0 ตัวอักษร</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="toggleSourcePanel()" class="px-2 py-1 text-[10px] font-bold text-slate-400 hover:text-white hover:bg-slate-850 rounded flex items-center gap-1 transition" title="ซ่อน/แสดง แผงต้นฉบับ">
+                            <i class="fa-solid fa-columns" id="toggle-src-icon"></i> <span id="toggle-src-text">ซ่อนต้นฉบับ</span>
+                        </button>
+                        <span class="text-[10px] text-emerald-400 font-medium flex items-center gap-1 bg-emerald-950/30 px-2 py-0.5 rounded-full border border-emerald-900/40">
+                            <i class="fa-regular fa-circle-check text-[9px] animate-pulse"></i> DB Synced
+                        </span>
+                        <button onclick="copyTargetText()" class="px-2 py-1 text-[10px] font-bold text-slate-400 hover:text-white hover:bg-slate-850 rounded flex items-center gap-1 transition">
+                            <i class="fa-regular fa-copy"></i> คัดลอกคำแปล
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Text Area for Thai Translation -->
+                <div class="flex-1 relative p-2 md:p-4 overflow-hidden">
+                    <textarea id="target-editor" oninput="handleTargetInput()" class="w-full h-full bg-transparent text-[#e2e8f0] focus:outline-none resize-none font-sans text-sm leading-relaxed overflow-y-auto" placeholder="ผลลัพธ์คำแปลภาษาไทยจะปรากฏขึ้นที่นี่โดยอัตโนมัติเมื่อกดสั่งการแปลด้วย AI... คุณสามารถแก้ไขประโยคเพิ่มเติมในช่องนี้ได้ตลอดเวลา"></textarea>
+                    
+                    <!-- Visual Highlight overlay container, displayed on demand -->
+                    <div id="target-visual-overlay" class="absolute inset-0 bg-darkBg p-2 md:p-4 text-slate-200 font-sans text-sm leading-relaxed overflow-y-auto hidden">
+                        <!-- Marked HTML content placed here dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- FLOATING ACTIONS & TRANSLATION TRIGGERS -->
+            <div class="absolute bottom-6 right-6 z-10 flex flex-col items-end space-y-3">
+                
+                <!-- Translate Now Button (แปลทันที) -->
+                <button onclick="startAITranslation()" class="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold px-6 py-3.5 rounded-full flex items-center gap-2.5 shadow-lg shadow-violet-950/50 hover:shadow-violet-900/60 transition transform hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                    <i class="fa-solid fa-magic-wand-sparkles text-sm text-yellow-300"></i>
+                    <span>แปลทันที (Translate Now)</span>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- TRANSLATING DIALOG / OVERLAY -->
+    <div id="translation-loader-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-md shadow-2xl space-y-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-violet-600/20 flex items-center justify-center text-violet-400">
+                    <i class="fa-solid fa-arrows-spin text-xl animate-spin"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-white text-md">กำลังทำการแปลด้วย Gemini 2.0 Flash</h3>
+                    <p class="text-xs text-slate-400">ห้ามปิดหน้านี้ ระบบกำลังสตรีมวิเคราะห์คำนิยาย</p>
+                </div>
+            </div>
+
+            <!-- Loader Custom Stage indicators -->
+            <div class="space-y-2.5 pt-2">
+                <div class="flex justify-between items-center text-xs">
+                    <span id="loader-stage-text" class="text-slate-300 font-medium">กำลังเตรียมคำศัพท์เฉพาะ...</span>
+                    <span id="loader-percent" class="font-bold text-violet-400 font-mono">10%</span>
+                </div>
+                <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div id="loader-progress-bar" class="bg-gradient-to-r from-violet-500 to-blue-500 h-full rounded-full transition-all duration-300" style="width: 10%;"></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-950/60 p-3 rounded-lg border border-slate-850">
+                <span class="text-[10px] text-slate-500 block uppercase font-bold tracking-wider mb-1">สแกนคำนามที่ล็อกไว้:</span>
+                <p id="loader-detected-terms" class="text-xs text-slate-400 font-mono italic">กำลังสแกนคำนามวงเล็บคู่...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS & CUSTOM API CONFIGURATION MODAL -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-40 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-white text-md flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-violet-400"></i> ตั้งค่าการแปล & API Settings
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-times text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-3.5">
+                <!-- Gemini Custom API Key Form -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Google Gemini API Key</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-key text-xs text-slate-500 absolute left-3 top-3"></i>
+                        <input type="password" id="settings-api-key" placeholder="ป้อน Google Gemini API Key ที่นี่ (ถ้าปล่อยว่างจะทำงานผ่าน Sandbox)" class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-10 py-2 text-sm text-white focus:outline-none focus:border-violet-500 transition">
+                        <button onclick="toggleApiKeyVisibility()" class="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300">
+                            <i class="fa-solid fa-eye-slash" id="api-key-eye"></i>
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-relaxed">
+                        คุณสามารถสมัครขอรับ API Key ได้ฟรีจาก Google AI Studio หากคุณใส่คีย์ของคุณเอง ระบบจะยิงเข้าโมเดลโดยตรงด้วยความเร็วสูงสุดโดยไม่ผ่านคิวจำกัด
+                    </p>
+                </div>
+
+                <!-- Custom Prompt instructions -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">ข้อสั่งการสไตล์นิยาย (Custom Style prompt)</label>
+                    <textarea id="settings-prompt" class="w-full h-24 bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-violet-500 transition" placeholder="ระบุโทนคำนิยายที่อยากให้โมเดลประมวลผล เช่น 'กรุณาแปลด้วยภาษานิยายกำลังภายใน สไตล์เวทมนตร์แฟนตาซี ใช้สรรพนามที่สละสลวย'..."></textarea>
+                </div>
+
+                <!-- Novel Tone Mode select dropdown -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-semibold text-slate-400">ระดับความคิดสร้างสรรค์ (Temperature)</label>
+                        <select id="settings-temp" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-violet-500">
+                            <option value="0.2">เน้นตรงตัวตามไวยากรณ์ (0.2)</option>
+                            <option value="0.5" selected>สมดุล แปลลื่นไหล (0.5)</option>
+                            <option value="0.8">ภาษานิยายสละสลวยแฟนตาซี (0.8)</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1.5">
+                        <label class="block text-[11px] font-semibold text-slate-400">ระบบประมวลผลคำนาม (Glossary Enforce)</label>
+                        <select id="settings-glossary-enforce" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-violet-500">
+                            <option value="strict" selected>เข้มงวดสูงที่สุด (Strict)</option>
+                            <option value="lenient">ผสมผสานกลมกลืน (Balanced)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Save settings action button -->
+            <div class="flex justify-end space-x-2 pt-3 border-t border-slate-800">
+                <button onclick="closeSettingsModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-lg text-xs hover:bg-slate-700 transition">ยกเลิก</button>
+                <button onclick="saveSettings()" class="px-4 py-2 bg-violet-650 hover:bg-violet-600 bg-violet-700 text-white rounded-lg text-xs font-bold transition">บันทึกการตั้งค่า</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD CHAPTER DIALOG MODAL -->
+    <div id="add-chapter-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-40 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-md shadow-2xl space-y-4">
+            <h3 class="font-bold text-white text-md">เพิ่มตอนนิยายใหม่</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">หัวข้อตอนนิยาย</label>
+                    <input type="text" id="add-chapter-title" placeholder="บทที่... หรือตอนที่..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">เนื้อหาต้นฉบับเริ่มต้น</label>
+                    <textarea id="add-chapter-body" class="w-full h-32 bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-300 focus:outline-none focus:border-violet-500" placeholder="แปะนิยายภาษาอังกฤษที่นี่..."></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button onclick="closeAddChapterModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-lg text-xs hover:bg-slate-700 transition">ยกเลิก</button>
+                <button onclick="addChapterSubmit()" class="px-4 py-2 bg-violet-700 text-white rounded-lg text-xs font-bold hover:bg-violet-600 transition">สร้างตอน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDIT CHAPTER TITLE MODAL -->
+    <div id="edit-chapter-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-40 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-md shadow-2xl space-y-4">
+            <h3 class="font-bold text-white text-md flex items-center gap-2">
+                <i class="fa-solid fa-pen-to-square text-cyan-400"></i> แก้ไขชื่อบท
+            </h3>
+            <input type="hidden" id="edit-chapter-id">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">ชื่อบทใหม่</label>
+                    <input type="text" id="edit-chapter-title" placeholder="แก้ไขชื่อบทที่..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button onclick="closeEditChapterModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-lg text-xs hover:bg-slate-700 transition">ยกเลิก</button>
+                <button onclick="editChapterSubmit()" class="px-4 py-2 bg-cyan-700 text-white rounded-lg text-xs font-bold hover:bg-cyan-600 transition">บันทึก</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDIT GLOSSARY MODAL -->
+    <div id="edit-glossary-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-40 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-md shadow-2xl space-y-4">
+            <h3 class="font-bold text-white text-md flex items-center gap-2">
+                <i class="fa-solid fa-pen-to-square text-violet-400"></i> แก้ไขคำศัพท์ & แทนที่ทุกบท
+            </h3>
+            <input type="hidden" id="edit-term-id">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">คำศัพท์ภาษาอังกฤษ (English Term)</label>
+                    <input type="text" id="edit-term-eng" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">คำแปลภาษาไทยใหม่ (New Thai Translation)</label>
+                    <input type="text" id="edit-term-thai" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">ประเภทคำศัพท์</label>
+                    <input type="text" id="edit-term-type" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-violet-500">
+                </div>
+            </div>
+            <p class="text-[10px] text-amber-400 leading-relaxed bg-amber-950/20 border border-amber-800/40 p-2.5 rounded-lg flex gap-1.5 items-start">
+                <i class="fa-solid fa-triangle-exclamation text-xs mt-0.5"></i>
+                <span>เมื่อบันทึกระบบจะเปลี่ยนคำศัพท์นี้ในทุกบทให้อัตโนมัติ หากมีผลถึงบทหลังจากบทปัจจุบัน ระบบจะแจ้งเตือนให้คุณทราบ</span>
+            </p>
+            <div class="flex justify-end space-x-2">
+                <button onclick="closeEditGlossaryModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-lg text-xs hover:bg-slate-700 transition">ยกเลิก</button>
+                <button onclick="saveGlossaryEdit()" class="px-4 py-2 bg-violet-700 text-white rounded-lg text-xs font-bold hover:bg-violet-600 transition">อัปเดตและแทนที่ทุกบท</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REPLACEMENT REPORT MODAL -->
+    <div id="replacement-report-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-lg shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                <h3 class="font-bold text-white text-md flex items-center gap-2 text-emerald-400">
+                    <i class="fa-solid fa-circle-check"></i> อัปเดตคำศัพท์และแทนที่บทสำเร็จ
+                </h3>
+                <button onclick="closeReplacementReportModal()" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            
+            <p class="text-xs text-slate-300">
+                ระบบสแกนพบคำแปลเดิมและดำเนินการเขียนแทนที่ด้วยคำแปลใหม่ <span id="report-term-name" class="font-bold text-cyan-400 font-mono bg-cyan-950/40 px-1.5 py-0.5 rounded border border-cyan-800/40"></span> เรียบร้อยแล้ว:
+            </p>
+
+            <div class="space-y-2 max-h-[40vh] overflow-y-auto pr-1" id="report-chapters-list">
+                <!-- Chapters updated list -->
+            </div>
+
+            <div class="flex justify-end pt-2">
+                <button onclick="closeReplacementReportModal()" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition">ตกลง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOM TOAST NOTIFICATION CONTAINER -->
+    <div id="toast-container" class="fixed bottom-6 left-6 z-50 flex flex-col space-y-2"></div>
+
+    <!-- IMPORT MODAL -->
+    <div id="import-modal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-40 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl w-full max-w-md shadow-2xl space-y-4">
+            <h3 class="font-bold text-white text-md">นำเข้าไฟล์ต้นฉบับ</h3>
+            <p class="text-xs text-slate-400">เลือกไฟล์เอกสาร (.txt) เพื่ออัปโหลดเข้าสู่ระบบแปลนิยายแบบอัตโนมัติ</p>
+            <div class="border-2 border-dashed border-slate-800 rounded-lg p-6 text-center hover:border-slate-600 transition relative cursor-pointer">
+                <input type="file" id="import-file-input" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleFileImport(event)">
+                <i class="fa-solid fa-file-upload text-2xl text-slate-500 mb-2"></i>
+                <p class="text-xs text-slate-300">คลิกหรือลากไฟล์นิยายลงที่นี่เพื่อนำเข้าข้อมูล</p>
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button onclick="closeImportModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-lg text-xs hover:bg-slate-700 transition">ปิดหน้าต่าง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- APPS SCRIPT LOGIC -->
+    <script type="module" src="./js/main.js"></script>
+
+</body>
+</html>

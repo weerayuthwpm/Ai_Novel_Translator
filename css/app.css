@@ -1,0 +1,27 @@
+/* Custom scrollbar to match screenshots */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #0b0f19;
+}
+::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+}
+.glow-glow {
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.15);
+}
+.shimmer {
+    background: linear-gradient(90deg, #131926 25%, #1e293b 50%, #131926 75%);
+    background-size: 200% 100%;
+    animation: loading-shimmer 1.5s infinite;
+}
+@keyframes loading-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
